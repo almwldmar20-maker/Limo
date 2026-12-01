@@ -14,92 +14,23 @@ concurrency:
 env:
   FLUTTER_VERSION: '3.24.5'
   JAVA_VERSION: '17'
-
-  # ═══════════════════════════════════════════════════════════════
-  # 🔐 كل المفاتيح مضمّنة (للاختبار — يجب تدويرها بعد النجاح)
-  # ═══════════════════════════════════════════════════════════════
-  # LiveKit
-  LIVEKIT_URL: 'wss://memo-2jv45qyl.livekit.cloud'
-  LIVEKIT_API_KEY: 'APInN2Q2vdtnxTg'
-  LIVEKIT_API_SECRET: 'l6qio9Q5ZKGI38d1IqyX9V04llq4CDIayb8CNdF7RXF'
-
-  # Nextcloud
-  NEXTCLOUD_URL: 'https://noa.it.tabdigital.cloud'
-  NEXTCLOUD_USER: 'flexymid3@gmail.com'
-  NEXTCLOUD_PASSWORD: '10.10.10.1010.10.10.10'
-
-  # Firebase
-  FIREBASE_PROJECT_NUMBER: '448753275014'
-  FIREBASE_PROJECT_ID: 'memo-f97b5'
-  FIREBASE_STORAGE_BUCKET: 'memo-f97b5.firebasestorage.app'
-  FIREBASE_MOBILE_SDK_APP_ID: '1:448753275014:android:e4dedb02a3b10cce9f0107'
-  FIREBASE_ANDROID_API_KEY: 'AIzaSyCSamhS5nlR4yqHQBunfk61b9GwkZHntbQ'
-  FIREBASE_ANDROID_PACKAGE: 'com.memo.app'
-
-  # Keystore
-  KEYSTORE_PASSWORD: '10.10.10.10'
-  KEY_PASSWORD: '10.10.10.10'
-  KEY_ALIAS: 'memochat'
-
-  # Keystore Base64 (كامل)
+  LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+  LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+  LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+  NEXTCLOUD_URL: ${{ secrets.NEXTCLOUD_URL }}
+  NEXTCLOUD_USER: ${{ secrets.NEXTCLOUD_USER }}
+  NEXTCLOUD_PASSWORD: ${{ secrets.NEXTCLOUD_PASSWORD }}
+  FIREBASE_PROJECT_NUMBER: ${{ secrets.FIREBASE_PROJECT_NUMBER }}
+  FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+  FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+  FIREBASE_MOBILE_SDK_APP_ID: ${{ secrets.FIREBASE_MOBILE_SDK_APP_ID }}
+  FIREBASE_ANDROID_API_KEY: ${{ secrets.FIREBASE_ANDROID_API_KEY }}
+  FIREBASE_ANDROID_PACKAGE: ${{ secrets.FIREBASE_ANDROID_PACKAGE }}
+  KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+  KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+  KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
   KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-  # google-services.json (كامل)
-  GOOGLE_SERVICES_JSON: |
-    {
-      "project_info": {
-        "project_number": "448753275014",
-        "project_id": "memo-f97b5",
-        "storage_bucket": "memo-f97b5.firebasestorage.app"
-      },
-      "client": [
-        {
-          "client_info": {
-            "mobilesdk_app_id": "1:448753275014:android:e4dedb02a3b10cce9f0107",
-            "android_client_info": {
-              "package_name": "com.memo.app"
-            }
-          },
-          "oauth_client": [
-            {
-              "client_id": "448753275014-03c2ge0c3fhhrl0vupfps7262vs92pj6.apps.googleusercontent.com",
-              "client_type": 1,
-              "android_info": {
-                "package_name": "com.memo.app",
-                "certificate_hash": "5b251d8b069b6763e8fa6566456d038eeb804b53"
-              }
-            },
-            {
-              "client_id": "448753275014-df58mhe0nlt20v6q2ici83f8qt5vme5q.apps.googleusercontent.com",
-              "client_type": 1,
-              "android_info": {
-                "package_name": "com.memo.app",
-                "certificate_hash": "6110569ed024c3da2a05eef4ac764ad36f898371"
-              }
-            },
-            {
-              "client_id": "448753275014-7hmiihl18tpi968v5b7gkejfl43c613r.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ],
-          "api_key": [
-            {
-              "current_key": "AIzaSyCSamhS5nlR4yqHQBunfk61b9GwkZHntbQ"
-            }
-          ],
-          "services": {
-            "appinvite_service": {
-              "other_platform_oauth_client": [
-                {
-                  "client_id": "448753275014-7hmiihl18tpi968v5b7gkejfl43c613r.apps.googleusercontent.com",
-                  "client_type": 3
-                }
-              ]
-            }
-          }
-        }
-      ],
-      "configuration_version": "1"
-    }
+  GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
 jobs:
   analyze-test-build:
