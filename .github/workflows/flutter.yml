@@ -64,10 +64,12 @@ jobs:
           backup="$RUNNER_TEMP/limo-native"
           mkdir -p "$backup"
           if [ -d android/app/src/main ]; then cp -a android/app/src/main "$backup/main"; fi
+          cp android/app/build.gradle "$backup/app-build.gradle"
           cp pubspec.yaml "$backup/pubspec.yaml"
           if [ -f pubspec.lock ]; then cp pubspec.lock "$backup/pubspec.lock"; fi
           flutter create --platforms=android --project-name=memochat --no-pub --overwrite .
           cp "$backup/pubspec.yaml" pubspec.yaml
+          cp "$backup/app-build.gradle" android/app/build.gradle
           if [ -f "$backup/pubspec.lock" ]; then cp "$backup/pubspec.lock" pubspec.lock; fi
           if [ -d "$backup/main" ]; then
             rm -rf android/app/src/main
