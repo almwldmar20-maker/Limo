@@ -58,28 +58,46 @@ jobs:
       # ═══════════════════════════════════════════════════════
       # Restore Android scaffolding
       # ═══════════════════════════════════════════════════════
-      - name: Restore Android project scaffolding without losing native integrations
+      - name: Restore Android project scaffolding
         run: |
           set -euo pipefail
-          backup="$RUNNER_TEMP/limo-native"
-          mkdir -p "$backup"
-          if [ -d android/app/src/main ]; then cp -a android/app/src/main "$backup/main"; fi
-          cp android/app/build.gradle "$backup/app-build.gradle"
-          cp pubspec.yaml "$backup/pubspec.yaml"
-          if [ -f pubspec.lock ]; then cp pubspec.lock "$backup/pubspec.lock"; fi
-          flutter create --platforms=android --project-name=memochat --no-pub --overwrite .
-          cp "$backup/pubspec.yaml" pubspec.yaml
-          cp "$backup/app-build.gradle" android/app/build.gradle
-          if [ -f "$backup/pubspec.lock" ]; then cp "$backup/pubspec.lock" pubspec.lock; fi
-          if [ -d "$backup/main" ]; then
-            rm -rf android/app/src/main
-            cp -a "$backup/main" android/app/src/main
-          fi
+          # Match memochat: generate only missing Flutter Android scaffold files.
+          # Do not overwrite the app Gradle file, manifest, native code, or resources.
+          flutter create --platforms=android --no-pub .
           test -f android/app/build.gradle
           test -f android/settings.gradle
           test -f android/build.gradle
           test -f android/app/src/main/AndroidManifest.xml
-          echo "Android scaffold regenerated; native app source restored."
+          test -f android/app/src/main/res/values/styles.xml
+          test -f android/app/src/main/res/drawable/launch_background.xml
+
+          # Third-party Android plugins (including livekit_client) must compile
+          # against an SDK that contains android:attr/lStar (API 31+).
+          # Apply the same compile SDK to every Android subproject while keeping
+          # the app's minSdkVersion 23 and targetSdkVersion unchanged.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/build.gradle")
+          text = p.read_text()
+          marker = "// MEMOCHAT_ANDROID_SUBPROJECT_COMPILE_SDK"
+          if marker not in text:
+              text += """
+
+          // MEMOCHAT_ANDROID_SUBPROJECT_COMPILE_SDK
+          subprojects {
+              afterEvaluate { subproject ->
+                  if (subproject.hasProperty("android")) {
+                      subproject.android {
+                          compileSdkVersion 35
+                      }
+                  }
+              }
+          }
+          """
+              p.write_text(text)
+          PY
+          grep -q "MEMOCHAT_ANDROID_SUBPROJECT_COMPILE_SDK" android/build.gradle
+          echo "Android scaffold and subproject compileSdk configured."
 
       # ═══════════════════════════════════════════════════════
       # Inject all secrets
