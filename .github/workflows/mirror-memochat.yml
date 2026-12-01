@@ -1,0 +1,34 @@
+name: Mirror memochat main into Limo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mirror-memochat.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout destination
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Mirror source main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git clone --depth 1 --branch main https://github.com/almwld/memochat.git /tmp/source
+          rsync -a --delete --exclude='.git' /tmp/source/ ./
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Mirror memochat main source into Limo"
+            git push origin main
+          fi
