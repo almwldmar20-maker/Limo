@@ -60,7 +60,7 @@ jobs:
       # ═══════════════════════════════════════════════════════
       - name: Restore Android project scaffolding
         run: |
-          flutter create --platforms=android --no-pub .
+          flutter create --platforms=android --project-name=memochat --no-pub .
           test -f android/app/build.gradle
           test -f android/settings.gradle
           test -f android/build.gradle
