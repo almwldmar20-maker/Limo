@@ -1,0 +1,134 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/messages_bloc.dart';
+import '../../../core/constants/app_colors.dart';
+import 'package:memochat/features/chat/services/reliable_message_service.dart';
+import 'package:memochat/core/services/chat_reply_context.dart';
+import 'widgets/chat_input_bar.dart';
+import 'widgets/message_bubble.dart';
+
+class ChatDetailScreen extends StatefulWidget {
+  final String chatId;
+  final String? userName;
+  final String? userId;
+  final String? userImage;
+  const ChatDetailScreen({super.key, required this.chatId, this.userName, this.userId, this.userImage});
+  @override State<ChatDetailScreen> createState() => _ChatDetailScreenState();
+}
+class _ChatDetailScreenState extends State<ChatDetailScreen> {
+  final ScrollController _scrollController = ScrollController();
+  bool _isLoadingMore = false;
+  bool _keepAtBottom = true;
+
+  @override void initState() {
+    super.initState();
+    context.read<MessagesBloc>().add(LoadMessages(chatId: widget.chatId, limit: 30));
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override void dispose() { _scrollController.dispose(); super.dispose(); }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    _keepAtBottom = position.pixels <= 80;
+    if (position.maxScrollExtent > 0 && position.pixels >= position.maxScrollExtent * .8) _loadMoreMessages();
+  }
+
+  Future<void> _loadMoreMessages() async {
+    if (_isLoadingMore) return;
+    final bloc = context.read<MessagesBloc>();
+    final state = bloc.state;
+    if (state is! MessagesLoaded || !state.hasMore || state.isLoadingMore) return;
+    _isLoadingMore = true;
+    _keepAtBottom = false;
+    bloc.add(LoadMoreMessages(chatId: widget.chatId, limit: 30));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (mounted) setState(() => _isLoadingMore = false);
+  }
+
+  void _stickToBottom() {
+    if (!_keepAtBottom || !_scrollController.hasClients) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients || !_keepAtBottom) return;
+      if (_scrollController.position.pixels > 1) _scrollController.animateTo(0, duration: const Duration(milliseconds: 160), curve: Curves.easeOut);
+    });
+  }
+
+  void _sendText(String text, Timestamp clientTimestamp) {
+    if (text.trim().isEmpty) return;
+    // ChatInputBar owns the single reliable send path. This callback only
+    // handles the immediate UI response; dispatching SendMessage here as well
+    // caused the same text to be written through two independent services.
+    _keepAtBottom = true;
+    _stickToBottom();
+  }
+
+  @override Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final title = widget.userName?.trim().isNotEmpty == true ? widget.userName!.trim() : 'الدردشة';
+    final scheme = Theme.of(context).colorScheme;
+    final headerColor = isDark ? scheme.surface : scheme.primary;
+    final headerForeground = isDark ? scheme.onSurface : scheme.onPrimary;
+    final inputSurface = scheme.surface;
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Row(children: [
+          CircleAvatar(radius: 19, backgroundColor: isDark ? scheme.primaryContainer : scheme.onPrimary.withOpacity(.14), backgroundImage: widget.userImage?.trim().isNotEmpty == true ? NetworkImage(widget.userImage!.trim()) : null, child: widget.userImage?.trim().isNotEmpty == true ? null : Icon(Icons.person_rounded, color: headerForeground, size: 22)),
+          const SizedBox(width: 10), Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
+        ]),
+        backgroundColor: headerColor, foregroundColor: headerForeground, elevation: 0, shadowColor: Colors.transparent, surfaceTintColor: Colors.transparent,
+      ),
+      body: Column(children: [
+        Expanded(child: BlocConsumer<MessagesBloc, MessagesState>(
+          listener: (context, state) {
+            if (state is MessagesLoaded) {
+              final uid = FirebaseAuth.instance.currentUser?.uid;
+              if (uid != null) {
+                final incomingIds = state.messages.where((m) => m.senderId != uid && !m.isDelivered).map((m) => m.id).toList();
+                if (incomingIds.isNotEmpty) unawaited(ReliableMessageService.instance.acknowledgeDelivered(chatId: widget.chatId, messageIds: incomingIds));
+              }
+              _stickToBottom();
+            }
+          },
+          builder: (context, state) {
+            if (state is MessagesLoading) return const Center(child: CircularProgressIndicator());
+            if (state is MessagesError) return Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(state.message, textAlign: TextAlign.center)));
+            if (state is MessagesLoaded) {
+              if (state.messages.isEmpty) return const Center(child: Text('لا توجد رسائل'));
+              final currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
+              final messages = List.of(state.messages)..sort((a, b) => (b.timestamp ?? Timestamp(0, 0)).compareTo(a.timestamp ?? Timestamp(0, 0)));
+              return ListView.builder(
+                controller: _scrollController, reverse: true, padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                itemCount: messages.length + (state.isLoadingMore ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (index == messages.length) return const Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator()));
+                  final message = messages[index];
+                  return MessageBubble(
+                    message: message.toFirestore(),
+                    isMe: message.senderId == currentUserId,
+                    onReply: () {
+                      ChatReplyContext.instance.set(widget.chatId, message);
+                      if (mounted) setState(() {});
+                    },
+                  );
+                },
+              );
+            }
+            return const SizedBox.shrink();
+          },
+        )),
+        Container(
+          decoration: BoxDecoration(color: inputSurface, border: Border(top: BorderSide(color: scheme.outlineVariant, width: 1)),),
+          child: ChatInputBar(chatId: widget.chatId, onSendMessage: _sendText),
+        ),
+      ]),
+    );
+  }
+}

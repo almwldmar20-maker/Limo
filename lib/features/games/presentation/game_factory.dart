@@ -1,0 +1,58 @@
+import 'package:flutter/widgets.dart';
+import '../models/game.dart';
+import 'runtime/memo_arcade_screen.dart';
+import 'games/bubble_pop_game.dart';
+import 'games/dice_roll_game.dart';
+import 'games/dots_and_boxes_game.dart';
+import 'games/four_in_row_game.dart';
+import 'games/maze_runner_game.dart';
+import 'games/memory_match_game.dart';
+import 'games/picture_puzzle_game.dart';
+import 'games/rhythm_tap_game.dart';
+import 'games/sudoku_duel_game.dart';
+import 'games/quick_tap_game.dart';
+
+class DedicatedGameFactory {
+  static Widget build(
+    GameType type, {
+    String chatId = '',
+    String? gameId,
+  }) {
+    // Question-based games always use the same content-driven runtime in solo
+    // and multiplayer mode. This keeps every prompt, answer set, and answer key
+    // together instead of showing generic instructions with unrelated options.
+    // Other dedicated local games remain available for their specialized UI.
+    if (chatId.trim().isEmpty && (gameId == null || gameId.trim().isEmpty)) {
+      switch (type) {
+        case GameType.bubblePop:
+          return BubblePopGame();
+        case GameType.diceRoll:
+          return DiceRollGame();
+        case GameType.dotsAndBoxes:
+          return DotsAndBoxesGame();
+        case GameType.fourInRow:
+          return FourInRowGame();
+        case GameType.mazeRunner:
+          return MazeRunnerGame();
+        case GameType.memoryMatch:
+          return MemoryMatchGame();
+        case GameType.picturePuzzle:
+          return PicturePuzzleGame();
+        case GameType.rhythmTap:
+          return RhythmTapGame();
+        case GameType.sudokuDuel:
+          return SudokuDuelGame();
+        case GameType.quickTap:
+          return QuickTapGame();
+        default:
+          break;
+      }
+    }
+
+    return MemoArcadeScreen(
+      type: type,
+      chatId: chatId,
+      gameId: gameId,
+    );
+  }
+}
