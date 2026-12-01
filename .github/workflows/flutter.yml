@@ -77,61 +77,52 @@ jobs:
           echo "Firebase explicit Flutter options are present"
 
 
-      - name: Inject release keystore
+      - name: Configure release signing (optional)
         run: |
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/memochat-release.jks
-          test -s android/app/memochat-release.jks
-          cat > android/key.properties <<EOF
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/memochat-release.jks
+            test -s android/app/memochat-release.jks
+            cat > android/key.properties <<EOF
           storePassword=$KEYSTORE_PASSWORD
           keyPassword=$KEY_PASSWORD
           keyAlias=$KEY_ALIAS
           storeFile=app/memochat-release.jks
           EOF
-          echo "✅ keystore + key.properties injected"
-
-      - name: Inject secrets.dart
+            echo "Release signing configured."
+          else
+            rm -f android/key.properties android/app/memochat-release.jks
+            echo "Release signing secrets unavailable; using CI debug signing for validation."
+          fi
+      - name: Generate secrets.dart
+        env:
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+          NEXTCLOUD_URL: ${{ secrets.NEXTCLOUD_URL }}
+          NEXTCLOUD_USER: ${{ secrets.NEXTCLOUD_USER }}
+          NEXTCLOUD_PASSWORD: ${{ secrets.NEXTCLOUD_PASSWORD }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+          FIREBASE_ANDROID_API_KEY: ${{ secrets.FIREBASE_ANDROID_API_KEY }}
+          FIREBASE_MOBILE_SDK_APP_ID: ${{ secrets.FIREBASE_MOBILE_SDK_APP_ID }}
+          FIREBASE_ANDROID_PACKAGE: ${{ secrets.FIREBASE_ANDROID_PACKAGE }}
         run: |
-          mkdir -p lib/core/config
-          cat > lib/core/config/secrets.dart <<EOF
-          class Secrets {
-            Secrets._();
-            static const String livekitUrl = '$LIVEKIT_URL';
-            static const String livekitApiKey = '$LIVEKIT_API_KEY';
-            static const String livekitApiSecret = '$LIVEKIT_API_SECRET';
-            static const String nextcloudUrl = '$NEXTCLOUD_URL';
-            static const String nextcloudUser = '$NEXTCLOUD_USER';
-            static const String nextcloudPassword = '$NEXTCLOUD_PASSWORD';
-            static const String firebaseProjectId = '$FIREBASE_PROJECT_ID';
-            static const String firebaseStorageBucket = '$FIREBASE_STORAGE_BUCKET';
-            static const String firebaseApiKey = '$FIREBASE_ANDROID_API_KEY';
-            static const String firebaseAppId = '$FIREBASE_MOBILE_SDK_APP_ID';
-            static const String androidPackageName = '$FIREBASE_ANDROID_PACKAGE';
-          }
-          EOF
-          echo "✅ secrets.dart injected"
-          wc -l lib/core/config/secrets.dart
-
-      - name: Inject nextcloud_config.dart
-        run: |
-          mkdir -p lib/core/config
-          cat > lib/core/config/nextcloud_config.dart <<EOF
-          class NextcloudConfig {
-            NextcloudConfig._();
-            static const String url = '$NEXTCLOUD_URL';
-            static const String user = '$NEXTCLOUD_USER';
-            static const String password = '$NEXTCLOUD_PASSWORD';
-            static bool get isConfigured =>
-                url.isNotEmpty && user.isNotEmpty && password.isNotEmpty;
-          }
-          EOF
-          echo "✅ nextcloud_config.dart injected"
-
+          python3 - <<'PY'
+          import json, os, pathlib
+          keys = ['LIVEKIT_URL','LIVEKIT_API_KEY','LIVEKIT_API_SECRET','NEXTCLOUD_URL','NEXTCLOUD_USER','NEXTCLOUD_PASSWORD','FIREBASE_PROJECT_ID','FIREBASE_STORAGE_BUCKET','FIREBASE_ANDROID_API_KEY','FIREBASE_MOBILE_SDK_APP_ID','FIREBASE_ANDROID_PACKAGE']
+          names = dict(zip(keys, ['livekitUrl','livekitApiKey','livekitApiSecret','nextcloudUrl','nextcloudUser','nextcloudPassword','firebaseProjectId','firebaseStorageBucket','firebaseApiKey','firebaseAppId','androidPackageName']))
+          p = pathlib.Path('lib/core/config/secrets.dart'); p.parent.mkdir(parents=True, exist_ok=True)
+          lines = ['class Secrets {','  Secrets._();']
+          for k,n in names.items(): lines.append('  static const String '+n+' = '+json.dumps(os.getenv(k,''))+';')
+          lines.append('}')
+          p.write_text(chr(10).join(lines)+chr(10), encoding='utf-8')
+          print('Secrets configuration generated (values redacted).')
+          PY
       - name: Verify injected files
         run: |
           test -f android/app/build.gradle                || { echo "❌ build.gradle missing"; exit 1; }
-          test -f android/app/google-services.json        || { echo "❌ google-services.json missing"; exit 1; }
-          test -f android/app/memochat-release.jks        || { echo "❌ keystore missing"; exit 1; }
-          test -f android/key.properties                  || { echo "❌ key.properties missing"; exit 1; }
+          test -f lib/firebase_options.dart || { echo "❌ firebase_options.dart missing"; exit 1; }
+          
           test -f lib/core/config/secrets.dart            || { echo "❌ secrets.dart missing"; exit 1; }
           test -f lib/core/config/nextcloud_config.dart   || { echo "❌ nextcloud_config.dart missing"; exit 1; }
           echo "✅ All injected files verified"
