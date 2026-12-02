@@ -84,12 +84,17 @@ jobs:
               text += """
 
           // MEMOCHAT_ANDROID_SUBPROJECT_COMPILE_SDK
-          subprojects {
-              afterEvaluate { subproject ->
-                  if (subproject.hasProperty("android")) {
-                      subproject.android {
-                          compileSdkVersion 35
-                      }
+          subprojects { subproject ->
+              // plugins.withId is safe even when a subproject was evaluated
+              // before this root-project configuration block is reached.
+              subproject.plugins.withId("com.android.library") {
+                  subproject.android {
+                      compileSdkVersion 35
+                  }
+              }
+              subproject.plugins.withId("com.android.application") {
+                  subproject.android {
+                      compileSdkVersion 35
                   }
               }
           }
