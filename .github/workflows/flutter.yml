@@ -71,6 +71,20 @@ jobs:
           test -f android/app/src/main/res/values/styles.xml
           test -f android/app/src/main/res/drawable/launch_background.xml
 
+          # LiveKit's Android library manifest uses android:attr/lStar (API 31+).
+          # Finalize library compileSdk after each plugin's DSL is configured,
+          # but before AGP locks it; avoid the late afterEvaluate mutation.
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle_file = Path('android/build.gradle')
+          content = gradle_file.read_text(encoding='utf-8')
+          marker = '// CI: finalize Android library compileSdk before AGP locks the DSL.'
+          if marker not in content:
+              content += '''\n\n// CI: finalize Android library compileSdk before AGP locks the DSL.\nsubprojects { subproject ->\n    subproject.plugins.withId("com.android.library") {\n        def androidComponents = subproject.extensions.findByName("androidComponents")\n        if (androidComponents != null) {\n            androidComponents.finalizeDsl { androidExtension ->\n                androidExtension.compileSdk = 35\n            }\n        }\n    }\n}\n'''
+              gradle_file.write_text(content, encoding='utf-8')
+          print('Android library compileSdk policy configured (35).')
+          PY
+
           # The app module already declares compileSdk 35. Flutter plugins
           # inherit Flutter's Android compile SDK; mutating their Android
           # extensions from the root project runs after some plugins have
